@@ -1,0 +1,115 @@
+name: CI/CD
+
+# CI: a ogni push su main (e su ogni pull request verso main) esegue lint, test e build del container.
+# CD: solo sui push su main, se la CI è verde, pubblica il sito su GitHub Pages.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Un solo deploy alla volta; una nuova esecuzione annulla quella precedente ancora in corso sulla stessa ref
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------- CI ----------------
+  lint-and-test:
+    name: Lint e test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Controlla che nessun file .env sia nel repository
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'; then
+            echo "::error::Un file .env è tracciato da git: rimuovilo e ruota i secrets."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Lint (la pipeline fallisce se ci sono errori)
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+  docker-build:
+    name: Build del container
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build dell'immagine
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: calma:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Prova l'immagine (smoke test)
+        run: |
+          docker run -d --name calma -p 8080:80 calma:ci
+          for i in $(seq 1 15); do
+            curl -fsS http://localhost:8080/health && break
+            sleep 1
+          done
+          curl -fsS http://localhost:8080/health
+          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+
+  # ---------------- CD ----------------
+  deploy:
+    name: Deploy su GitHub Pages
+    needs: [lint-and-test, docker-build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build di produzione
+        run: npm run build
+        env:
+          # Il DSN arriva dai secrets del repository: non compare nel codice né nei log (GitHub lo maschera)
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          VITE_APP_ENV: production
+          VITE_APP_VERSION: ${{ github.sha }}
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Pubblica
+        id: deployment
+        uses: actions/deploy-pages@v4
