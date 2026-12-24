@@ -1,12 +1,13 @@
 # Cosa resta da fare a mano (richiede account e servizi esterni)
 
 Tutto il codice, i file Docker, la pipeline e la documentazione sono pronti e verificati in locale
-(lint, 66 test e build di produzione passano). Restano i passi che richiedono i tuoi account:
+(lint, 96 test e build di produzione passano). Restano i passi che richiedono i tuoi account:
 
 1. **Docker** (non installato su questo PC): installa Docker Desktop e prova
    `docker compose --profile staging up --build web` → http://localhost:8080 e http://localhost:8080/health
 2. **GitHub**: crea il repository `progetto-devops-calma` (verifica che lo username sia giusto: nei README e nel PDF
-   ho usato `viangi23`), poi
+   ho usato `viangi23`). Il codice corretto è sul ramo `revisione`: prima del push uniscilo a `main` con
+   `git switch main` e `git merge revisione`, poi
    `git remote add origin https://github.com/<tuo-username>/progetto-devops-calma.git` e `git push -u origin main`.
 3. **Pages**: Settings → Pages → Source: **GitHub Actions**.
 4. **Sentry**: crea un progetto React (piano gratuito), copia il DSN, aggiungilo come secret `VITE_SENTRY_DSN`
