@@ -9,7 +9,7 @@
 ## 1. Esplorazione
 
 ### L'app in breve
-Single Page Application React 19 (Vite), con React Router (`HashRouter`), hook personalizzati e Context API. È un **front end statico**: non esiste un back end, i dati (sessioni, preferenze) sono salvati nel browser (`localStorage`). Cinque pagine: Home, Timer, Guida, Diario, Diagnostica (per verificare il monitoraggio). 96 test automatici (Vitest + Testing Library).
+Single Page Application React 19 (Vite), con React Router (`HashRouter`), hook personalizzati e Context API. È un **front end statico**: non esiste un back end, i dati (sessioni, preferenze) sono salvati nel browser (`localStorage`). Cinque pagine: Home, Timer, Guida, Diario, Diagnostica (per verificare il monitoraggio). 99 test automatici (Vitest + Testing Library).
 
 ### I tre ambienti
 
@@ -64,7 +64,7 @@ docker run --rm -p 8080:80 calma
 - **Secrets del repository**: *Settings → Secrets and variables → Actions → New repository secret* → `VITE_SENTRY_DSN` (il DSN del progetto Sentry). Il workflow lo legge con `${{ secrets.VITE_SENTRY_DSN }}`; GitHub lo **maschera** nei log (appare come `***`). Nei log non viene mai stampato nessun valore: i comandi non fanno `echo` delle variabili.
 - Nota onesta: il DSN di Sentry, per come funziona un SDK nel browser, finisce comunque nel JavaScript pubblico. Non è una chiave segreta (permette solo di *inviare* eventi), ma restare fuori dal repository evita che venga copiato altrove e permette di ruotarlo.
 - Permessi minimi nel workflow: `contents: read`; `pages: write` e `id-token: write` solo nel job di deploy.
-- Header di sicurezza nginx (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`); Sentry con `sendDefaultPii: false`.
+- Header di sicurezza nginx (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`); Sentry con `dataCollection: { userInfo: false, cookies: false }`, quindi senza indirizzo IP, dati dell'utente e cookie (un test controlla l'evento spedito).
 
 ## 4. Pipeline CI — [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)
 
@@ -128,7 +128,7 @@ src/context/                  MeditationContext (sessioni e preferenze), TimerCo
 src/data/                     testi, suoni e nomi degli stati del timer, descritti come dati
 src/utils/storage.js          lettura, controllo e scrittura dei dati nel browser
 src/ …                        il resto dell'app React (components, pages, hooks, utils, styles)
-tests/                        96 test automatici
+tests/                        99 test automatici
 ```
 
 ## Sviluppo
