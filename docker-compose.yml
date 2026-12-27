@@ -1,7 +1,7 @@
 # Ambienti locali (nessun back end: l'app è un front end statico che salva i dati nel browser).
 #
 #   development  ->  docker compose --profile dev up dev                 http://localhost:5173  (hot reload)
-#   staging      ->  docker compose --profile staging up --build web   http://localhost:8080  (stessa immagine di produzione)
+#   staging      ->  docker compose --profile staging up --build web   http://localhost:8080  (sito costruito, servito da nginx)
 #
 # I valori vengono letti dal file .env (copia .env.example in .env; il file .env non va mai committato).
 services:

@@ -16,7 +16,7 @@ Single Page Application React 19 (Vite), con React Router (`HashRouter`), hook p
 | Ambiente | Dove | Come si avvia | Scopo |
 |---|---|---|---|
 | **development** | il mio computer | `npm run dev` oppure `docker compose --profile dev up dev` → http://localhost:5173 | sviluppo con hot reload |
-| **staging** | container locale e CI | `docker compose --profile staging up --build web` → http://localhost:8080; in CI il job *Build del container* usa lo stesso comando e lo prova a ogni push e pull request | provare **la stessa immagine che andrà in produzione** prima del rilascio |
+| **staging** | container locale e CI | `docker compose --profile staging up --build web` → http://localhost:8080; in CI il job *Build del container* usa lo stesso comando e lo prova a ogni push e pull request | provare **il sito già costruito**, servito da nginx in un container, prima del rilascio. Su GitHub Pages il container non arriva: ci vanno solo i file di `dist/`, che la pipeline costruisce con lo stesso `npm run build` |
 | **production** | GitHub Pages | automatico a ogni push su `main` con CI verde | sito pubblico |
 
 L'ambiente è visibile nella pagina **Diagnostica** (`/#/diagnostica`) ed è associato agli eventi di Sentry (`environment`).
@@ -30,11 +30,11 @@ L'ambiente è visibile nella pagina **Diagnostica** (`/#/diagnostica`) ed è ass
 
 ## 2. Containerizzazione
 
-File: [`Dockerfile`](Dockerfile) (produzione, multi-stage), [`Dockerfile.dev`](Dockerfile.dev), [`docker-compose.yml`](docker-compose.yml), [`docker/nginx.conf`](docker/nginx.conf), [`.dockerignore`](.dockerignore).
+File: [`Dockerfile`](Dockerfile) (sito costruito e servito da nginx, multi-stage), [`Dockerfile.dev`](Dockerfile.dev), [`docker-compose.yml`](docker-compose.yml), [`docker/nginx.conf`](docker/nginx.conf), [`.dockerignore`](.dockerignore).
 
 - **Stage 1 (node:22-alpine)**: `npm ci` (con cache dei layer: le dipendenze si reinstallano solo se cambia il lockfile) e `npm run build`.
 - **Stage 2 (nginx 1.30 alpine)**: copia solo `dist/`. Include la configurazione con compressione, cache lunga per `/assets/` (file con hash), `index.html` mai in cache, header di sicurezza su ogni pagina ([`docker/security-headers.conf`](docker/security-headers.conf)) e un endpoint **`/health`** usato dal `HEALTHCHECK` di Docker e dalla prova in CI.
-- **docker-compose**: il progetto non ha un back end, quindi i servizi sono due varianti del front end: `dev` (Vite con codice montato dal computer) e `web` (immagine di produzione, ambiente *staging*).
+- **docker-compose**: il progetto non ha un back end, quindi i servizi sono due varianti del front end: `dev` (Vite con codice montato dal computer) e `web` (sito costruito e servito da nginx, ambiente *staging*).
 
 Comandi:
 
@@ -116,9 +116,9 @@ Un monitor **HTTP(s)** controlla `https://viangi23.github.io/progetto-devops-cal
 
 ```
 .github/workflows/ci-cd.yml   pipeline CI + CD
-Dockerfile · Dockerfile.dev   immagini di produzione e sviluppo
+Dockerfile · Dockerfile.dev   immagine con nginx (staging) e immagine di sviluppo
 docker-compose.yml            ambienti locali (dev, staging)
-docker/                       server web dell'immagine di produzione e header di sicurezza
+docker/                       configurazione di nginx e header di sicurezza
 eslint.config.js              regole di lint
 .env.example                  modello delle variabili d'ambiente
 src/monitoring.js             integrazione Sentry (attiva solo con il DSN)
