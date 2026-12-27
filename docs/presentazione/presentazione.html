@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it"><head><meta charset="utf-8"><title>Progetto Node.js di Andrea Viani</title>
+<html lang="it"><head><meta charset="utf-8"><title>Progetto DevOps di Andrea Viani</title>
 <style>
   @page { size: 297mm 210mm; margin: 0; }
   :root { --ink:#20302f; --muted:#5d6f6d; --brand:#2f6f6d; --brand-d:#245856; --accent:#e08a5b; --tint:#e9f1ef; --line:#dfe6e3; --sand:#f7f3ec; }
@@ -44,7 +44,7 @@
   <div class="cols">
     <div class="col">
       <div class="card hot"><div class="lab">L'app</div>
-        <p style="margin:0"><b>Calma</b>, sito per la meditazione sviluppato nel corso React: timer programmabile, guida alle tecniche, suoni di sottofondo e diario. È un front end statico (React 19 + Vite, HashRouter): non ha back end e salva i dati nel browser. 66 test automatici.</p>
+        <p style="margin:0"><b>Calma</b>, sito per la meditazione sviluppato nel corso React: timer programmabile, guida alle tecniche, suoni di sottofondo e diario. È un front end statico (React 19 + Vite, HashRouter): non ha back end e salva i dati nel browser. 96 test automatici.</p>
       </div>
       <div class="card"><div class="lab">Perché GitHub Actions</div>
         <p style="margin:0">Il codice è su GitHub: pipeline, secrets, ambienti e Pages stanno nello stesso posto, senza servizi da collegare. Piano gratuito sufficiente e azioni ufficiali per Node, Docker e Pages.</p>
@@ -137,7 +137,7 @@ $ git ls-files | grep -E '(^|/)\.env($|\.)' \
       <p>Workflow <code>.github/workflows/ci-cd.yml</code>, attivo a <b>ogni push su main</b> e sulle pull request.</p>
       <table>
         <tr><th>Job</th><th>Cosa fa</th></tr>
-        <tr><td><b>Lint e test</b></td><td>controllo <code>.env</code> non tracciato · <code>npm ci</code> · ESLint <code>--max-warnings 0</code> · 66 test</td></tr>
+        <tr><td><b>Lint e test</b></td><td>controllo <code>.env</code> non tracciato · <code>npm ci</code> · ESLint <code>--max-warnings 0</code> · 96 test</td></tr>
         <tr><td><b>Build del container</b></td><td>build con Buildx · avvio del container · <code>/health</code> e pagina servita</td></tr>
       </table>
       <p style="margin-top:3mm">Se il lint fallisce la pipeline diventa <b>rossa</b>, è visibile su <i>Actions</i> e sul commit e il deploy non parte.</p>

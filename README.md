@@ -9,7 +9,7 @@
 ## 1. Esplorazione
 
 ### L'app in breve
-Single Page Application React 19 (Vite), con React Router (`HashRouter`), hook personalizzati e Context API. È un **front end statico**: non esiste un back end, i dati (sessioni, preferenze) sono salvati nel browser (`localStorage`). Cinque pagine: Home, Timer, Guida, Diario, Diagnostica (per verificare il monitoraggio). 66 test automatici (Vitest + Testing Library).
+Single Page Application React 19 (Vite), con React Router (`HashRouter`), hook personalizzati e Context API. È un **front end statico**: non esiste un back end, i dati (sessioni, preferenze) sono salvati nel browser (`localStorage`). Cinque pagine: Home, Timer, Guida, Diario, Diagnostica (per verificare il monitoraggio). 96 test automatici (Vitest + Testing Library).
 
 ### I tre ambienti
 
@@ -123,8 +123,12 @@ eslint.config.js              regole di lint
 .env.example                  modello delle variabili d'ambiente
 src/monitoring.js             integrazione Sentry (attiva solo con il DSN)
 src/pages/Diagnostics.jsx     pagina per provare il monitoraggio
-src/ …                        l'app React (components, pages, hooks, context, utils)
-tests/                        66 test automatici
+src/routes.js                 percorsi delle pagine, usati da rotte, menu e link
+src/context/                  MeditationContext (sessioni e preferenze), TimerContext (timer condiviso, sopra le pagine)
+src/data/                     testi, suoni e nomi degli stati del timer, descritti come dati
+src/utils/storage.js          lettura, controllo e scrittura dei dati nel browser
+src/ …                        il resto dell'app React (components, pages, hooks, utils, styles)
+tests/                        96 test automatici
 ```
 
 ## Sviluppo
@@ -137,4 +141,4 @@ npm test         # test
 npm run build    # build di produzione in dist/
 ```
 
-Lint: uso le regole classiche degli hook (`rules-of-hooks`, `exhaustive-deps`). Le nuove regole "React Compiler" del plugin v7 (`set-state-in-effect`, `refs`) restano spente perché segnalano due pattern voluti e già coperti dai test.
+Lint: sono attive tutte le regole consigliate degli hook di React (`eslint-plugin-react-hooks` v7), comprese quelle che vietano di scrivere un ref durante il render e di chiamare `setState` dentro un effetto. Nessuna regola degli hook è disattivata e un commento `eslint-disable` inutile fa fallire il lint.

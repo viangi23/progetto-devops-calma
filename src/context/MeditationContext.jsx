@@ -1,17 +1,15 @@
 import { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
+import { loadState, saveState } from '../utils/storage.js';
 
-const STORAGE_KEY = 'calma:v1';
-const DEFAULT_STATE = {
-  sessions: [], // sessioni completate: { id, date (ISO), minutes }
-  preferences: { minutes: 10, sound: 'none' }, // ultime scelte dell'utente
-};
-
-/** Logica dello stato condiviso: funzione pura, quindi facile da testare. */
+/**
+ * Logica dello stato condiviso. È una funzione pura: con lo stesso stato e la stessa azione dà sempre lo stesso
+ * risultato. Per questo non legge l'ora: la data della sessione arriva dentro l'azione.
+ */
 export function meditationReducer(state, action) {
   switch (action.type) {
     case 'sessionAdded': {
-      const date = action.date ?? new Date().toISOString();
-      const session = { id: `${Date.parse(date)}-${state.sessions.length}`, date, minutes: action.minutes };
+      const { date, minutes } = action;
+      const session = { id: `${Date.parse(date)}-${state.sessions.length}`, date, minutes };
       return { ...state, sessions: [session, ...state.sessions] }; // le più recenti per prime
     }
     case 'sessionsCleared':
@@ -20,17 +18,6 @@ export function meditationReducer(state, action) {
       return { ...state, preferences: { ...state.preferences, ...action.changes } };
     default:
       return state;
-  }
-}
-
-/** Legge lo stato salvato; se manca o è corrotto riparte dai valori predefiniti. */
-function loadState() {
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
-    if (!saved || !Array.isArray(saved.sessions)) return DEFAULT_STATE;
-    return { sessions: saved.sessions, preferences: { ...DEFAULT_STATE.preferences, ...saved.preferences } };
-  } catch {
-    return DEFAULT_STATE;
   }
 }
 
@@ -44,18 +31,14 @@ export function MeditationProvider({ children }) {
   const [state, dispatch] = useReducer(meditationReducer, undefined, loadState);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      /* salvataggio non disponibile: l'app funziona comunque */
-    }
+    saveState(state);
   }, [state]);
 
   const value = useMemo(
     () => ({
       sessions: state.sessions,
       preferences: state.preferences,
-      addSession: (minutes, date) => dispatch({ type: 'sessionAdded', minutes, date }),
+      addSession: (minutes) => dispatch({ type: 'sessionAdded', minutes, date: new Date().toISOString() }),
       clearSessions: () => dispatch({ type: 'sessionsCleared' }),
       setPreferences: (changes) => dispatch({ type: 'preferencesChanged', changes }),
     }),
