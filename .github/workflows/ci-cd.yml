@@ -51,27 +51,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: docker/setup-buildx-action@v3
+      # Gli stessi comandi del README: così anche docker-compose.yml è provato a ogni esecuzione
+      - name: "Staging: build e avvio con docker compose"
+        run: docker compose --profile staging up --build --wait -d web
 
-      - name: Build dell'immagine
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          load: true
-          push: false
-          tags: calma:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Prova l'immagine (smoke test)
+      - name: "Staging: prova dell'immagine di produzione"
         run: |
-          docker run -d --name calma -p 8080:80 calma:ci
-          for i in $(seq 1 15); do
-            curl -fsS http://localhost:8080/health && break
-            sleep 1
-          done
           curl -fsS http://localhost:8080/health
           curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          # Gli header di sicurezza devono arrivare anche sulla pagina principale
+          curl -fsSI http://localhost:8080/ | grep -i 'x-frame-options: deny'
+
+      - name: "Development: avvio e prova con docker compose"
+        run: |
+          docker compose --profile dev up --build -d dev
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://localhost:5173/ | grep -q '<div id="root">'
+
+      - name: Log dei container (solo se qualcosa non va)
+        if: failure()
+        run: docker compose --profile staging --profile dev logs
 
   # ---------------- CD ----------------
   deploy:
