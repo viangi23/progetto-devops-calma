@@ -9,14 +9,14 @@
 ## 1. Esplorazione
 
 ### L'app in breve
-Single Page Application React 19 (Vite), con React Router (`HashRouter`), hook personalizzati e Context API. È un **front end statico**: non esiste un back end, i dati (sessioni, preferenze) sono salvati nel browser (`localStorage`). Cinque pagine: Home, Timer, Guida, Diario, Diagnostica (per verificare il monitoraggio). 96 test automatici (Vitest + Testing Library).
+Single Page Application React 19 (Vite), con React Router (`HashRouter`), hook personalizzati e Context API. È un **front end statico**: non esiste un back end, i dati (sessioni, preferenze) sono salvati nel browser (`localStorage`). Cinque pagine: Home, Timer, Guida, Diario, Diagnostica (per verificare il monitoraggio). 99 test automatici (Vitest + Testing Library).
 
 ### I tre ambienti
 
 | Ambiente | Dove | Come si avvia | Scopo |
 |---|---|---|---|
 | **development** | il mio computer | `npm run dev` oppure `docker compose --profile dev up dev` → http://localhost:5173 | sviluppo con hot reload |
-| **staging** | container locale e CI | `docker compose --profile staging up --build web` → http://localhost:8080; in CI il job *Build del container* lo avvia e lo prova ad ogni push e pull request | provare **la stessa immagine che andrà in produzione** prima del rilascio |
+| **staging** | container locale e CI | `docker compose --profile staging up --build web` → http://localhost:8080; in CI il job *Build del container* usa lo stesso comando e lo prova a ogni push e pull request | provare **la stessa immagine che andrà in produzione** prima del rilascio |
 | **production** | GitHub Pages | automatico a ogni push su `main` con CI verde | sito pubblico |
 
 L'ambiente è visibile nella pagina **Diagnostica** (`/#/diagnostica`) ed è associato agli eventi di Sentry (`environment`).
@@ -33,7 +33,7 @@ L'ambiente è visibile nella pagina **Diagnostica** (`/#/diagnostica`) ed è ass
 File: [`Dockerfile`](Dockerfile) (produzione, multi-stage), [`Dockerfile.dev`](Dockerfile.dev), [`docker-compose.yml`](docker-compose.yml), [`docker/nginx.conf`](docker/nginx.conf), [`.dockerignore`](.dockerignore).
 
 - **Stage 1 (node:22-alpine)**: `npm ci` (con cache dei layer: le dipendenze si reinstallano solo se cambia il lockfile) e `npm run build`.
-- **Stage 2 (nginx:alpine)**: copia solo `dist/`. Include la configurazione con compressione, cache lunga per `/assets/` (file con hash), `index.html` mai in cache, header di sicurezza e un endpoint **`/health`** usato dal `HEALTHCHECK` di Docker e dallo smoke test della CI.
+- **Stage 2 (nginx 1.30 alpine)**: copia solo `dist/`. Include la configurazione con compressione, cache lunga per `/assets/` (file con hash), `index.html` mai in cache, header di sicurezza su ogni pagina ([`docker/security-headers.conf`](docker/security-headers.conf)) e un endpoint **`/health`** usato dal `HEALTHCHECK` di Docker e dalla prova in CI.
 - **docker-compose**: il progetto non ha un back end, quindi i servizi sono due varianti del front end: `dev` (Vite con codice montato dal computer) e `web` (immagine di produzione, ambiente *staging*).
 
 Comandi:
@@ -50,7 +50,7 @@ docker build -t calma .
 docker run --rm -p 8080:80 calma
 ```
 
-> Nota: Docker non è installato sul computer su cui ho preparato il progetto, quindi i file Docker vanno provati con `docker compose --profile staging up --build web` prima della consegna (la CI lo fa comunque ad ogni push).
+> **Dove è stato provato**: sul mio computer Docker non è installato, quindi l'avvio dei container è provato dalla pipeline, su una macchina Linux di GitHub, con gli stessi comandi scritti qui sopra. A ogni esecuzione avvia `web` e controlla `/health`, la pagina principale e gli header di sicurezza, poi avvia `dev` e controlla che risponda sulla porta 5173.
 
 ## 3. Sicurezza e gestione dei secrets
 
@@ -64,7 +64,7 @@ docker run --rm -p 8080:80 calma
 - **Secrets del repository**: *Settings → Secrets and variables → Actions → New repository secret* → `VITE_SENTRY_DSN` (il DSN del progetto Sentry). Il workflow lo legge con `${{ secrets.VITE_SENTRY_DSN }}`; GitHub lo **maschera** nei log (appare come `***`). Nei log non viene mai stampato nessun valore: i comandi non fanno `echo` delle variabili.
 - Nota onesta: il DSN di Sentry, per come funziona un SDK nel browser, finisce comunque nel JavaScript pubblico. Non è una chiave segreta (permette solo di *inviare* eventi), ma restare fuori dal repository evita che venga copiato altrove e permette di ruotarlo.
 - Permessi minimi nel workflow: `contents: read`; `pages: write` e `id-token: write` solo nel job di deploy.
-- Header di sicurezza nginx (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`); Sentry con `sendDefaultPii: false`.
+- Header di sicurezza nginx (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`); Sentry con `dataCollection: { userInfo: false, cookies: false }`, quindi senza indirizzo IP, dati dell'utente e cookie (un test controlla l'evento spedito).
 
 ## 4. Pipeline CI — [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)
 
@@ -73,13 +73,13 @@ Si attiva a **ogni push su `main`** (e su ogni pull request verso `main`).
 | Job | Cosa fa | Fallisce se… |
 |---|---|---|
 | **Lint e test** | controlla che nessun `.env` sia tracciato → `npm ci` → `npm run lint` (ESLint, `--max-warnings 0`) → `npm test` | c'è un errore o un warning di lint, un test non passa, un `.env` è nel repo |
-| **Build del container** | build dell'immagine con Buildx (cache GitHub) → avvia il container → controlla `/health` e che la pagina contenga l'app | il Dockerfile non compila o il container non risponde |
+| **Build del container** | `docker compose` costruisce e avvia lo staging → controlla `/health`, la pagina e gli header di sicurezza → avvia e prova anche `dev` | un'immagine non si costruisce, un container non risponde o mancano gli header |
 
-Se il lint non passa la pipeline si ferma con una **✗ rossa visibile** nella scheda *Actions* e sul commit; il deploy non parte.
+Se il lint non passa la pipeline si ferma con una **✗ rossa visibile** nella scheda *Actions* e sul commit; il deploy non parte. L'ho verificato mettendo apposta un errore di lint in un ramo: [ecco l'esecuzione rossa](https://github.com/viangi23/progetto-devops-calma/actions/runs/52097655609).
 
 ## 5. Pipeline CD e deploy pubblico
 
-Il job **Deploy su GitHub Pages** dipende dai due job di CI (`needs`) e parte solo su push a `main`: esegue la build di produzione con i secrets, carica `dist/` come artefatto e lo pubblica con `actions/deploy-pages`. Nessun intervento manuale: **push su `main` → CI verde → sito aggiornato in circa un minuto**.
+Il job **Deploy su GitHub Pages** dipende dai due job di CI (`needs`) e parte solo su push a `main`: esegue la build di produzione con i secrets, carica `dist/` come artefatto e lo pubblica con `actions/deploy-pages`. Nessun intervento manuale: **push su `main` → CI verde → sito aggiornato in circa un minuto e mezzo**.
 
 Impostazione una tantum: *Settings → Pages → Build and deployment → Source: **GitHub Actions***.
 
@@ -93,24 +93,24 @@ Impostazione una tantum: *Settings → Pages → Build and deployment → Source
 Gli errori **non gestiti** durante il rendering sono catturati da `Sentry.ErrorBoundary` (l'utente vede un messaggio, non una pagina bianca) e inviati automaticamente.
 
 ### Uptime — UptimeRobot
-Crea un monitor **HTTP(s)** su `https://viangi23.github.io/progetto-devops-calma/` con intervallo 5 minuti e contatto email.
+Un monitor **HTTP(s)** controlla `https://viangi23.github.io/progetto-devops-calma/` ogni 5 minuti e avvisa via email.
 
 ### Come interpretare gli alert
 | Segnale | Significato | Cosa faccio |
 |---|---|---|
-| UptimeRobot: **Down** | il sito non risponde (o risponde con errore) da almeno 2 controlli | guardo la scheda *Actions* (ultimo deploy fallito?) e lo stato di GitHub Pages; faccio rollback rieseguendo l'ultima run verde |
+| UptimeRobot: **Down** | il sito non risponde o risponde con un errore | guardo la scheda *Actions* (ultimo deploy fallito?) e lo stato di GitHub Pages; faccio rollback rieseguendo l'ultima run verde |
 | UptimeRobot: **Up** (dopo un Down) | il sito è tornato raggiungibile; l'email indica la durata dell'interruzione | controllo che sia stato un evento isolato |
 | Sentry: **nuova issue** | un errore mai visto prima in produzione | apro l'issue: stack trace, browser, versione del commit; riproduco, correggo e rilascio con un push |
 | Sentry: **regressione** | un errore già risolto è tornato | verifico il commit indicato in *release* |
 | Sentry: molti eventi/utente | errore diffuso, non isolato | priorità alta: rollback e poi correzione |
 | Evento "Errore di prova generato dalla pagina Diagnostica" | è il mio test, non un problema reale | lo marco come risolto |
 
-## Cosa serve fare a mano (una sola volta)
-1. Creare il repository GitHub `progetto-devops-calma` e fare il primo push (`git remote add origin …`, `git push -u origin main`).
-2. *Settings → Pages → Source: GitHub Actions*.
-3. Creare il progetto Sentry e il secret `VITE_SENTRY_DSN`.
-4. Creare il monitor UptimeRobot.
-5. Simulare l'errore dalla pagina Diagnostica e fare gli screenshot richiesti dalla consegna.
+## Per rifarlo da zero (una sola volta)
+1. Creare il repository su GitHub e scegliere *Settings → Pages → Source: GitHub Actions*.
+2. Creare il progetto Sentry e il secret `VITE_SENTRY_DSN`.
+3. Fare il push su `main`: la pipeline pubblica il sito.
+4. Creare il monitor UptimeRobot sull'indirizzo pubblico.
+5. Simulare l'errore dalla pagina Diagnostica e controllare che arrivi in Sentry.
 
 ## Struttura
 
@@ -118,7 +118,7 @@ Crea un monitor **HTTP(s)** su `https://viangi23.github.io/progetto-devops-calma
 .github/workflows/ci-cd.yml   pipeline CI + CD
 Dockerfile · Dockerfile.dev   immagini di produzione e sviluppo
 docker-compose.yml            ambienti locali (dev, staging)
-docker/nginx.conf             server web dell'immagine di produzione
+docker/                       server web dell'immagine di produzione e header di sicurezza
 eslint.config.js              regole di lint
 .env.example                  modello delle variabili d'ambiente
 src/monitoring.js             integrazione Sentry (attiva solo con il DSN)
@@ -128,7 +128,7 @@ src/context/                  MeditationContext (sessioni e preferenze), TimerCo
 src/data/                     testi, suoni e nomi degli stati del timer, descritti come dati
 src/utils/storage.js          lettura, controllo e scrittura dei dati nel browser
 src/ …                        il resto dell'app React (components, pages, hooks, utils, styles)
-tests/                        96 test automatici
+tests/                        99 test automatici
 ```
 
 ## Sviluppo

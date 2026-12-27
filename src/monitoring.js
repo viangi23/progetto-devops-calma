@@ -16,8 +16,9 @@ export function initMonitoring() {
     dsn,
     environment: import.meta.env.VITE_APP_ENV || import.meta.env.MODE,
     release: import.meta.env.VITE_APP_VERSION || undefined,
-    // L'app non raccoglie dati personali: non inviamo nemmeno l'IP o i dati utente di default.
-    sendDefaultPii: false,
+    // L'app non raccoglie dati personali: niente indirizzo IP, dati dell'utente o cookie.
+    // Dalla versione 11 dell'SDK si decide qui: sendDefaultPii non esiste più e verrebbe ignorato.
+    dataCollection: { userInfo: false, cookies: false },
     tracesSampleRate: 0,
   });
 }

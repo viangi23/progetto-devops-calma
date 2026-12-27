@@ -20,10 +20,12 @@ ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN \
 RUN npm run build
 
 # ---------- Stage 2: runtime ----------
-FROM nginx:1.27-alpine AS runtime
+FROM nginx:1.30-alpine AS runtime
+COPY docker/security-headers.conf /etc/nginx/security-headers.conf
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80
-HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+# start-interval: all'avvio controlla ogni 2 secondi, così "docker compose up --wait" non aspetta 30 secondi
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 --start-period=20s --start-interval=2s \
   CMD wget -qO- http://127.0.0.1/health || exit 1
