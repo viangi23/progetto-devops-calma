@@ -14,3 +14,5 @@ export const MINUTES_PARAM = 'min';
 export function timerLink(minutes) {
   return `${ROUTES.timer}?${MINUTES_PARAM}=${minutes}`;
 }
+
+const erroreDiProva = 'mai usata: serve a far fallire il lint';
