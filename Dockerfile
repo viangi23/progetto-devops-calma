@@ -21,6 +21,7 @@ RUN npm run build
 
 # ---------- Stage 2: runtime ----------
 FROM nginx:1.27-alpine AS runtime
+COPY docker/security-headers.conf /etc/nginx/security-headers.conf
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
